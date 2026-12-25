@@ -1,3 +1,5 @@
+mod kernel;
+
 use std::io;
 use std::process::Command;
 
