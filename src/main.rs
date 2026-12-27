@@ -31,11 +31,23 @@ fn build_ui(app: &adw::Application) {
         .build();
     cells.append(&build_cell(&kernel));
 
+    let add = gtk::Button::builder()
+        .icon_name("list-add-symbolic")
+        .tooltip_text("Add Cell")
+        .build();
+    let add_cells = cells.clone();
+    add.connect_clicked(move |_| {
+        add_cells.append(&build_cell(&kernel));
+    });
+
+    let scroller = gtk::ScrolledWindow::builder().child(&cells).build();
+
     let header = adw::HeaderBar::new();
+    header.pack_start(&add);
 
     let view = adw::ToolbarView::new();
     view.add_top_bar(&header);
-    view.set_content(Some(&cells));
+    view.set_content(Some(&scroller));
 
     let window = adw::ApplicationWindow::builder()
         .application(app)
