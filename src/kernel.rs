@@ -68,4 +68,13 @@ mod tests {
         let mut kernel = Kernel::start().unwrap();
         assert!(kernel.run("exit()").is_err());
     }
+
+    #[test]
+    fn shows_the_value_of_the_last_line() {
+        let mut kernel = Kernel::start().unwrap();
+        assert_eq!(kernel.run("40 + 2").unwrap(), "42\n");
+        assert_eq!(kernel.run("x = 5\nx * 2").unwrap(), "10\n");
+        assert_eq!(kernel.run("print('hi')").unwrap(), "hi\n");
+        assert_eq!(kernel.run("x = 5").unwrap(), "");
+    }
 }
