@@ -77,4 +77,14 @@ mod tests {
         assert_eq!(kernel.run("print('hi')").unwrap(), "hi\n");
         assert_eq!(kernel.run("x = 5").unwrap(), "");
     }
+
+    #[test]
+    fn errors_show_only_the_users_code() {
+        let mut kernel = Kernel::start().unwrap();
+        for code in ["1 / 0", "1 +"] {
+            let output = kernel.run(code).unwrap();
+            assert!(output.contains("<cell>"), "{output}");
+            assert!(!output.contains("<string>"), "{output}");
+        }
+    }
 }

@@ -11,7 +11,7 @@ namespace = {"__name__": "__main__"}
 
 
 def execute(code):
-    tree = ast.parse(code)
+    tree = ast.parse(code, "<cell>")
     last = None
     if tree.body and isinstance(tree.body[-1], ast.Expr):
         last = tree.body.pop()
@@ -25,13 +25,20 @@ def execute(code):
             print(repr(value))
 
 
+def show_error(error):
+    frame = error.__traceback__
+    while frame is not None and frame.tb_frame.f_code.co_filename != "<cell>":
+        frame = frame.tb_next
+    traceback.print_exception(error.with_traceback(frame))
+
+
 def run(code):
     output = io.StringIO()
     with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
         try:
             execute(code)
-        except Exception:
-            traceback.print_exc()
+        except Exception as error:
+            show_error(error)
         return output.getvalue()
 
 
