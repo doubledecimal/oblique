@@ -10,6 +10,7 @@ use sourceview5::prelude::*;
 use kernel::Kernel;
 
 const APP_ID: &str = "io.github.doubledecimal.Oblique";
+type SharedKernel = Arc<Mutex<Option<Kernel>>>;
 
 fn main() -> glib::ExitCode {
     let app = adw::Application::builder().application_id(APP_ID).build();
@@ -18,6 +19,48 @@ fn main() -> glib::ExitCode {
 }
 
 fn build_ui(app: &adw::Application) {
+    let kernel = Arc::new(Mutex::new(None));
+
+    let cells = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(24)
+        .margin_top(12)
+        .margin_bottom(12)
+        .margin_start(12)
+        .margin_end(12)
+        .build();
+    cells.append(&build_cell(&kernel));
+
+    let add = gtk::Button::builder()
+        .icon_name("list-add-symbolic")
+        .tooltip_text("Add Cell")
+        .build();
+    let add_cells = cells.clone();
+    add.connect_clicked(move |_| {
+        add_cells.append(&build_cell(&kernel));
+    });
+
+    let scroller = gtk::ScrolledWindow::builder().child(&cells).build();
+
+    let header = adw::HeaderBar::new();
+    header.pack_start(&add);
+
+    let view = adw::ToolbarView::new();
+    view.add_top_bar(&header);
+    view.set_content(Some(&scroller));
+
+    let window = adw::ApplicationWindow::builder()
+        .application(app)
+        .title("Oblique")
+        .default_width(800)
+        .default_height(600)
+        .content(&view)
+        .build();
+
+    window.present();
+}
+
+fn build_cell(kernel: &SharedKernel) -> gtk::Box {
     let buffer = sourceview5::Buffer::new(None);
     let languages = sourceview5::LanguageManager::default();
     buffer.set_language(languages.language("python3").as_ref());
@@ -36,6 +79,7 @@ fn build_ui(app: &adw::Application) {
         .tab_width(4)
         .top_margin(8)
         .bottom_margin(8)
+        .hexpand(true)
         .build();
 
     let output = gtk::Label::builder()
@@ -48,9 +92,11 @@ fn build_ui(app: &adw::Application) {
     let run = gtk::Button::builder()
         .icon_name("media-playback-start-symbolic")
         .tooltip_text("Run")
+        .valign(gtk::Align::Start)
         .build();
+    run.add_css_class("flat");
 
-    let kernel = Arc::new(Mutex::new(None));
+    let kernel = Arc::clone(kernel);
     let run_output = output.clone();
     run.connect_clicked(move |run| {
         let (start, end) = buffer.bounds();
@@ -75,36 +121,23 @@ fn build_ui(app: &adw::Application) {
         });
     });
 
+    let row = gtk::Box::builder()
+        .orientation(gtk::Orientation::Horizontal)
+        .spacing(6)
+        .build();
+    row.append(&run);
+    row.append(&editor);
+
     let cell = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(12)
-        .margin_top(12)
-        .margin_bottom(12)
-        .margin_start(12)
-        .margin_end(12)
         .build();
-    cell.append(&editor);
+    cell.append(&row);
     cell.append(&output);
-
-    let header = adw::HeaderBar::new();
-    header.pack_start(&run);
-
-    let view = adw::ToolbarView::new();
-    view.add_top_bar(&header);
-    view.set_content(Some(&cell));
-
-    let window = adw::ApplicationWindow::builder()
-        .application(app)
-        .title("Oblique")
-        .default_width(800)
-        .default_height(600)
-        .content(&view)
-        .build();
-
-    window.present();
+    cell
 }
 
-fn run_code(slot: &Mutex<Option<Kernel>>, code: &str) -> io::Result<String> {
+fn run_code(slot: &SharedKernel, code: &str) -> io::Result<String> {
     let mut slot = slot.lock().unwrap();
     let mut kernel = match slot.take() {
         Some(kernel) => kernel,
