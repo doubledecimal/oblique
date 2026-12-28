@@ -121,12 +121,20 @@ fn build_cell(kernel: &SharedKernel) -> gtk::Box {
         });
     });
 
+    let delete = gtk::Button::builder()
+        .icon_name("user-trash-symbolic")
+        .tooltip_text("Delete Cell")
+        .valign(gtk::Align::Start)
+        .build();
+    delete.add_css_class("flat");
+
     let row = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(6)
         .build();
     row.append(&run);
     row.append(&editor);
+    row.append(&delete);
 
     let cell = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
@@ -134,6 +142,17 @@ fn build_cell(kernel: &SharedKernel) -> gtk::Box {
         .build();
     cell.append(&row);
     cell.append(&output);
+
+    let weak_cell = cell.downgrade();
+    delete.connect_clicked(move |_| {
+        let Some(cell) = weak_cell.upgrade() else {
+            return;
+        };
+        if let Some(cells) = cell.parent().and_downcast::<gtk::Box>() {
+            cells.remove(&cell);
+        }
+    });
+
     cell
 }
 
