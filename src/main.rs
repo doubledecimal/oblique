@@ -89,12 +89,7 @@ fn build_cell(kernel: &SharedKernel) -> gtk::Box {
         .build();
     output.add_css_class("monospace");
 
-    let run = gtk::Button::builder()
-        .icon_name("media-playback-start-symbolic")
-        .tooltip_text("Run")
-        .valign(gtk::Align::Start)
-        .build();
-    run.add_css_class("flat");
+    let run = cell_button("media-playback-start-symbolic", "Run");
 
     let kernel = Arc::clone(kernel);
     let run_output = output.clone();
@@ -121,12 +116,10 @@ fn build_cell(kernel: &SharedKernel) -> gtk::Box {
         });
     });
 
-    let delete = gtk::Button::builder()
-        .icon_name("user-trash-symbolic")
-        .tooltip_text("Delete Cell")
-        .valign(gtk::Align::Start)
-        .build();
-    delete.add_css_class("flat");
+    let up = cell_button("go-up-symbolic", "Move Up");
+    let down = cell_button("go-down-symbolic", "Move Down");
+
+    let delete = cell_button("user-trash-symbolic", "Delete Cell");
 
     let row = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
@@ -134,6 +127,8 @@ fn build_cell(kernel: &SharedKernel) -> gtk::Box {
         .build();
     row.append(&run);
     row.append(&editor);
+    row.append(&up);
+    row.append(&down);
     row.append(&delete);
 
     let cell = gtk::Box::builder()
@@ -142,6 +137,20 @@ fn build_cell(kernel: &SharedKernel) -> gtk::Box {
         .build();
     cell.append(&row);
     cell.append(&output);
+
+    let weak_cell = cell.downgrade();
+    up.connect_clicked(move |_| {
+        if let Some(cell) = weak_cell.upgrade() {
+            move_up(&cell);
+        }
+    });
+
+    let weak_cell = cell.downgrade();
+    down.connect_clicked(move |_| {
+        if let Some(cell) = weak_cell.upgrade() {
+            move_down(&cell);
+        }
+    });
 
     let weak_cell = cell.downgrade();
     delete.connect_clicked(move |_| {
@@ -154,6 +163,32 @@ fn build_cell(kernel: &SharedKernel) -> gtk::Box {
     });
 
     cell
+}
+
+fn cell_button(icon: &str, tooltip: &str) -> gtk::Button {
+    let button = gtk::Button::builder()
+        .icon_name(icon)
+        .tooltip_text(tooltip)
+        .valign(gtk::Align::Start)
+        .build();
+    button.add_css_class("flat");
+    button
+}
+
+fn move_up(cell: &gtk::Box) {
+    if let Some(cells) = cell.parent().and_downcast::<gtk::Box>()
+        && let Some(previous) = cell.prev_sibling()
+    {
+        cells.reorder_child_after(&previous, Some(cell));
+    }
+}
+
+fn move_down(cell: &gtk::Box) {
+    if let Some(cells) = cell.parent().and_downcast::<gtk::Box>()
+        && let Some(next) = cell.next_sibling()
+    {
+        cells.reorder_child_after(cell, Some(&next));
+    }
 }
 
 fn run_code(slot: &SharedKernel, code: &str) -> io::Result<String> {
