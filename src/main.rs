@@ -89,12 +89,7 @@ fn build_cell(kernel: &SharedKernel) -> gtk::Box {
         .build();
     output.add_css_class("monospace");
 
-    let run = gtk::Button::builder()
-        .icon_name("media-playback-start-symbolic")
-        .tooltip_text("Run")
-        .valign(gtk::Align::Start)
-        .build();
-    run.add_css_class("flat");
+    let run = cell_button("media-playback-start-symbolic", "Run");
 
     let kernel = Arc::clone(kernel);
     let run_output = output.clone();
@@ -121,12 +116,7 @@ fn build_cell(kernel: &SharedKernel) -> gtk::Box {
         });
     });
 
-    let delete = gtk::Button::builder()
-        .icon_name("user-trash-symbolic")
-        .tooltip_text("Delete Cell")
-        .valign(gtk::Align::Start)
-        .build();
-    delete.add_css_class("flat");
+    let delete = cell_button("user-trash-symbolic", "Delete Cell");
 
     let row = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
@@ -154,6 +144,16 @@ fn build_cell(kernel: &SharedKernel) -> gtk::Box {
     });
 
     cell
+}
+
+fn cell_button(icon: &str, tooltip: &str) -> gtk::Button {
+    let button = gtk::Button::builder()
+        .icon_name(icon)
+        .tooltip_text(tooltip)
+        .valign(gtk::Align::Start)
+        .build();
+    button.add_css_class("flat");
+    button
 }
 
 fn run_code(slot: &SharedKernel, code: &str) -> io::Result<String> {
