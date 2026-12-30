@@ -116,6 +116,9 @@ fn build_cell(kernel: &SharedKernel) -> gtk::Box {
         });
     });
 
+    let up = cell_button("go-up-symbolic", "Move Up");
+    let down = cell_button("go-down-symbolic", "Move Down");
+
     let delete = cell_button("user-trash-symbolic", "Delete Cell");
 
     let row = gtk::Box::builder()
@@ -124,6 +127,8 @@ fn build_cell(kernel: &SharedKernel) -> gtk::Box {
         .build();
     row.append(&run);
     row.append(&editor);
+    row.append(&up);
+    row.append(&down);
     row.append(&delete);
 
     let cell = gtk::Box::builder()
@@ -132,6 +137,20 @@ fn build_cell(kernel: &SharedKernel) -> gtk::Box {
         .build();
     cell.append(&row);
     cell.append(&output);
+
+    let weak_cell = cell.downgrade();
+    up.connect_clicked(move |_| {
+        if let Some(cell) = weak_cell.upgrade() {
+            move_up(&cell);
+        }
+    });
+
+    let weak_cell = cell.downgrade();
+    down.connect_clicked(move |_| {
+        if let Some(cell) = weak_cell.upgrade() {
+            move_down(&cell);
+        }
+    });
 
     let weak_cell = cell.downgrade();
     delete.connect_clicked(move |_| {
@@ -154,6 +173,22 @@ fn cell_button(icon: &str, tooltip: &str) -> gtk::Button {
         .build();
     button.add_css_class("flat");
     button
+}
+
+fn move_up(cell: &gtk::Box) {
+    if let Some(cells) = cell.parent().and_downcast::<gtk::Box>()
+        && let Some(previous) = cell.prev_sibling()
+    {
+        cells.reorder_child_after(&previous, Some(cell));
+    }
+}
+
+fn move_down(cell: &gtk::Box) {
+    if let Some(cells) = cell.parent().and_downcast::<gtk::Box>()
+        && let Some(next) = cell.next_sibling()
+    {
+        cells.reorder_child_after(cell, Some(&next));
+    }
 }
 
 fn run_code(slot: &SharedKernel, code: &str) -> io::Result<String> {
