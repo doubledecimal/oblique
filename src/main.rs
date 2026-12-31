@@ -1,4 +1,5 @@
 mod kernel;
+mod notebook;
 
 use std::io;
 use std::sync::{Arc, Mutex};
