@@ -9,6 +9,7 @@ use gtk::{gio, glib};
 use sourceview5::prelude::*;
 
 use kernel::Kernel;
+use notebook::NbCell;
 
 const APP_ID: &str = "io.github.doubledecimal.Oblique";
 type SharedKernel = Arc<Mutex<Option<Kernel>>>;
@@ -41,10 +42,21 @@ fn build_ui(app: &adw::Application) {
         add_cells.append(&build_cell(&kernel));
     });
 
+    let save = gtk::Button::builder()
+        .icon_name("document-save-symbolic")
+        .tooltip_text("Save")
+        .build();
+    let save_cells = cells.clone();
+    save.connect_clicked(move |save| {
+        let text = notebook::to_ipynb(&read_cells(&save_cells));
+        glib::spawn_future_local(save_as(save.clone(), text));
+    });
+
     let scroller = gtk::ScrolledWindow::builder().child(&cells).build();
 
     let header = adw::HeaderBar::new();
     header.pack_start(&add);
+    header.pack_end(&save);
 
     let view = adw::ToolbarView::new();
     view.add_top_bar(&header);
@@ -201,4 +213,49 @@ fn run_code(slot: &SharedKernel, code: &str) -> io::Result<String> {
     let output = kernel.run(code)?;
     *slot = Some(kernel);
     Ok(output)
+}
+
+fn read_cell(cell: &gtk::Widget) -> Option<NbCell> {
+    let row = cell.first_child()?;
+    let run = row.first_child()?;
+    let editor = run.next_sibling().and_downcast::<sourceview5::View>()?;
+    let output = row.next_sibling().and_downcast::<gtk::Label>()?;
+
+    let buffer = editor.buffer();
+    let (start, end) = buffer.bounds();
+    Some(NbCell {
+        source: buffer.text(&start, &end, false).to_string(),
+        output: output.text().to_string(),
+    })
+}
+
+fn read_cells(cells: &gtk::Box) -> Vec<NbCell> {
+    let mut found = Vec::new();
+    let mut child = cells.first_child();
+    while let Some(cell) = child {
+        found.push(read_cell(&cell).expect("a cell holds a row and an output"));
+        child = cell.next_sibling();
+    }
+    found
+}
+
+async fn save_as(button: gtk::Button, text: String) {
+    let window = button.root().and_downcast::<gtk::Window>();
+    let dialog = gtk::FileDialog::builder()
+        .title("Save Notebook")
+        .initial_name("Untitled.ipynb")
+        .build();
+
+    let Ok(file) = dialog.save_future(window.as_ref()).await else {
+        return;
+    };
+    let Some(path) = file.path() else {
+        return;
+    };
+
+    if let Err(error) = std::fs::write(path, text) {
+        let alert = adw::AlertDialog::new(Some("Could Not Save"), Some(&error.to_string()));
+        alert.add_response("ok", "OK");
+        alert.present(Some(&button));
+    }
 }
