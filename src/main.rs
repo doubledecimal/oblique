@@ -1,3 +1,4 @@
+mod files;
 mod kernel;
 mod notebook;
 
@@ -253,7 +254,7 @@ async fn save_as(button: gtk::Button, text: String) {
         return;
     };
 
-    if let Err(error) = std::fs::write(path, text) {
+    if let Err(error) = files::write_safely(&path, &text) {
         let alert = adw::AlertDialog::new(Some("Could Not Save"), Some(&error.to_string()));
         alert.add_response("ok", "OK");
         alert.present(Some(&button));
